@@ -93,7 +93,8 @@ assert (parts.lo, more.lo) == (100, 200)
 ```
 
 To change a field of a nested value, replace from the inside out. Each `replace` copies
-one level, and the copy shares every value that didn't change:
+one level and usually reuses unchanged values. An array declared directly in a field may
+get a new tuple when its items are checked again.
 
 ```python
 import stellar_xdr as xdr
