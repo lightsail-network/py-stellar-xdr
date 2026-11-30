@@ -335,6 +335,19 @@ def test_a_minimal_document_loads(tmp_path: Path) -> None:
             ),
             "does not prefix every member",
         ),
+        (
+            document(
+                {
+                    "kind": "enum",
+                    "name": "E",
+                    "source": "",
+                    "file_index": 0,
+                    "member_prefix": "",
+                    "members": [{"name": "A", "value": 0}, {"name": "B", "value": 0}],
+                }
+            ),
+            "E: duplicate member values",
+        ),
     ],
 )
 def test_unknown_shapes_are_rejected(

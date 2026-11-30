@@ -311,6 +311,17 @@ def _file(obj: dict[str, Any], files: tuple[str, ...]) -> str:
     return files[index]
 
 
+def _check_members(name: str, prefix: str, members: list[Member]) -> None:
+    if not all(m.name.startswith(prefix) for m in members):
+        msg = f"{name}: member_prefix {prefix!r} does not prefix every member"
+        raise InputError(msg)
+    # Python would make the second of two members with one value another name of the
+    # first, and only one of the two would have a name in JSON.
+    if len({m.value for m in members}) != len(members):
+        msg = f"{name}: duplicate member values"
+        raise InputError(msg)
+
+
 def _definition(obj: dict[str, Any], files: tuple[str, ...]) -> Definition:
     kind = obj.get("kind")
     # Every kind has these; each kind then checks the keys of its own.
@@ -331,9 +342,7 @@ def _definition(obj: dict[str, Any], files: tuple[str, ...]) -> Definition:
             _keys(m, {"name", "value"})
             members.append(Member(m["name"], _int32(m["value"], "enum value")))
         prefix: str = obj["member_prefix"]
-        if not all(m.name.startswith(prefix) for m in members):
-            msg = f"{name}: member_prefix {prefix!r} does not prefix every member"
-            raise InputError(msg)
+        _check_members(name, prefix, members)
         return Enum(name, file, source, prefix, tuple(members))
     if kind == "union":
         _keys(
