@@ -529,10 +529,15 @@ def decode_stream(
             `max_depth`.
     """
     # Checked here rather than in the generator below, so that the errors come from
-    # the call. An arm such as `SCVal.U32` has no decoder: its union has.
+    # the call. An arm such as `SCVal.U32` has no decoder: its union has. A value such
+    # as `Price(1, 2)` has the decoder of its class, and is not a type all the same.
     decode: Callable[[Reader], _T] | None = getattr(type_, "_decode", None)
-    if decode is None:
-        shown = type_.__qualname__ if isinstance(type_, type) else type(type_).__name__
+    if decode is None or not isinstance(type_, type):
+        shown = (
+            type_.__qualname__
+            if isinstance(type_, type)
+            else f"an instance of {type(type_).__qualname__}"
+        )
         msg = f"expected a struct, an enum, a union or a typedef, got {shown}"
         raise TypeError(msg)
     if not isinstance(data, bytes):  # pyright: ignore[reportUnnecessaryIsInstance]
