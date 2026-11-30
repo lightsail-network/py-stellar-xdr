@@ -1,5 +1,6 @@
 """Constructors check their arguments, so that any value that exists can be encoded."""
 
+from collections import UserString
 from collections.abc import Callable
 
 import pytest
@@ -107,7 +108,20 @@ def test_arrays_accept_any_sequence_and_store_a_tuple() -> None:
     assert xdr.SCVal.Vec(range(0)).vec == ()  # type: ignore[arg-type]
 
 
-@pytest.mark.parametrize("value", [b"\x01", "a", iter([]), {}, {1}])
+@pytest.mark.parametrize(
+    "value",
+    [
+        b"\x01",
+        "a",
+        iter([]),
+        {},
+        {1},
+        b"",
+        bytearray(),
+        memoryview(b""),
+        UserString(""),
+    ],
+)
 def test_arrays_reject_strings_iterators_and_mappings(value: object) -> None:
     with pytest.raises(TypeError, match="expected a sequence"):
         xdr.SCVal.Vec(value)  # type: ignore[arg-type]

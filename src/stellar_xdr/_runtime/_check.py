@@ -9,6 +9,7 @@ A check raises `TypeError` for a value of the wrong type and `ValueError` for a 
 the right type that XDR can't represent, so that any constructed value can be encoded.
 """
 
+from collections import UserString
 from collections.abc import Callable, Sequence
 from typing import Any, cast
 
@@ -118,14 +119,19 @@ def optional(value: object, where: str, check: Check, *args: object) -> object:
     return check(value, where, *args)
 
 
+def _other_sequence(value: object) -> bool:
+    # A string, bytes and a view of bytes are sequences too, but one given for an array
+    # is a mistake: it is text or data, not a list of values.
+    return isinstance(value, Sequence) and not isinstance(
+        value, str | UserString | bytes | bytearray | memoryview
+    )
+
+
 def array(
     value: object, where: str, max_count: int | None, check: Check, *args: object
 ) -> tuple[object, ...]:
     """Check a variable-length array and its elements, and return it as a tuple."""
-    # str and bytes are sequences, but of characters and integers, never of XDR values.
-    if isinstance(value, tuple | list) or (
-        isinstance(value, Sequence) and not isinstance(value, str | bytes | bytearray)
-    ):
+    if isinstance(value, tuple | list) or _other_sequence(value):
         items = tuple(cast("Sequence[object]", value))
     else:
         raise _type_error(where, "a sequence", value)
