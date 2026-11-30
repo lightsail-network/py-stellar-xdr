@@ -11,7 +11,7 @@ the right type that XDR can't represent, so that any constructed value can be en
 
 from collections import UserString
 from collections.abc import Callable, Sequence
-from typing import Any, cast
+from typing import Any, TypeGuard
 
 from ._integers import INT32, INT64, UINT32, UINT64, Bounds, out_of_range
 
@@ -119,25 +119,38 @@ def optional(value: object, where: str, check: Check, *args: object) -> object:
     return check(value, where, *args)
 
 
-def _other_sequence(value: object) -> bool:
+def _is_sequence(value: object) -> TypeGuard[Sequence[object]]:
     # A string, bytes and a view of bytes are sequences too, but one given for an array
     # is a mistake: it is text or data, not a list of values.
-    return isinstance(value, Sequence) and not isinstance(
-        value, str | UserString | bytes | bytearray | memoryview
+    return isinstance(value, tuple | list) or (
+        isinstance(value, Sequence)
+        and not isinstance(value, str | UserString | bytes | bytearray | memoryview)
     )
+
+
+def _count_error(where: str, expected: str, count: int) -> ValueError:
+    return ValueError(f"{where}: expected {expected} items, got {count}")
 
 
 def array(
     value: object, where: str, max_count: int | None, check: Check, *args: object
 ) -> tuple[object, ...]:
     """Check a variable-length array and its elements, and return it as a tuple."""
-    if isinstance(value, tuple | list) or _other_sequence(value):
-        items = tuple(cast("Sequence[object]", value))
-    else:
+    if not _is_sequence(value):
         raise _type_error(where, "a sequence", value)
-    if max_count is not None and len(items) > max_count:
-        msg = f"{where}: expected at most {max_count} items, got {len(items)}"
-        raise ValueError(msg)
+    if max_count is None:
+        items = tuple(value)
+    else:
+        # The length comes first: a sequence that is too long is refused before its
+        # items are read, which a range makes one by one, and before any is checked.
+        count = len(value)
+        if count > max_count:
+            raise _count_error(where, f"at most {max_count}", count)
+        # The copy is compared too: a list can change before it is copied, and the
+        # copy can't after.
+        items = tuple(value)
+        if len(items) > max_count:
+            raise _count_error(where, f"at most {max_count}", len(items))
     try:
         return tuple([check(item, where, *args) for item in items])
     except (TypeError, ValueError):
@@ -152,8 +165,13 @@ def array_fixed(
     value: object, where: str, count: int, check: Check, *args: object
 ) -> tuple[object, ...]:
     """Check a fixed-length array and its elements, and return it as a tuple."""
-    items = array(value, where, None, check, *args)
+    if not _is_sequence(value):
+        raise _type_error(where, "a sequence", value)
+    # As in `array`: the length of the sequence first, then that of its copy.
+    given = len(value)
+    if given != count:
+        raise _count_error(where, f"{count}", given)
+    items = tuple(value)
     if len(items) != count:
-        msg = f"{where}: expected {count} items, got {len(items)}"
-        raise ValueError(msg)
-    return items
+        raise _count_error(where, f"{count}", len(items))
+    return array(items, where, None, check, *args)
