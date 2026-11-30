@@ -4,6 +4,51 @@ All notable changes to this project are documented in this file. The format is b
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0](https://github.com/lightsail-network/py-stellar-xdr/compare/v0.2.1...v0.3.0) - 2026-11-30
+
+This release writes `BinaryFuseFilterType` in JSON as SEP-51 specifies, which changes
+its three names, and is stricter about the arguments of constructors and of
+`decode_stream`. The XDR definitions are still those of protocol 30, and binary XDR is
+unchanged.
+
+### Breaking Changes
+
+- The JSON names of `BinaryFuseFilterType` are `8_bit`, `16_bit` and `32_bit`, as SEP-51
+  specifies: the prefix its members share is stripped, and nothing is put in its place.
+  They were `b8_bit`, `b16_bit` and `b32_bit`, as rs-stellar-xdr 30.0.0 writes them, and
+  those are no longer read. rs-stellar-xdr writes the new names after 30.0.0
+  ([stellar/rs-stellar-xdr#639](https://github.com/stellar/rs-stellar-xdr/pull/639));
+  its 30.0.0 doesn't read them. The enum is the type of one field,
+  `SerializedBinaryFuseFilter.type` ([#33](https://github.com/lightsail-network/py-stellar-xdr/pull/33))
+
+### Bug Fixes
+
+- A field that holds an array refuses a `memoryview` and a `collections.UserString`, as
+  it refuses `bytes`, `bytearray` and `str`: an empty one was taken for an empty array
+  ([#26](https://github.com/lightsail-network/py-stellar-xdr/pull/26))
+- An array of the wrong length is refused before its items are read and checked. A
+  sequence far too long, such as a long `range`, was copied first, and a fixed-length
+  array of the wrong length was reported as a wrong item if it had one ([#27](https://github.com/lightsail-network/py-stellar-xdr/pull/27))
+- Errors from reading JSON stay short whatever the input: a message names the first
+  three unknown keys of an object and counts the others, and quotes the start of a long
+  string without copying all of it ([#28](https://github.com/lightsail-network/py-stellar-xdr/pull/28))
+- `decode_stream` raises `TypeError` for a value given in place of its type:
+  `decode_stream(Price(1, 2), data)` decoded prices ([#29](https://github.com/lightsail-network/py-stellar-xdr/pull/29))
+- Tracebacks, logs and pickles name the errors as they are imported, such as
+  `stellar_xdr.XdrDecodeError`, not by their private module, as in
+  `stellar_xdr._runtime._errors.XdrDecodeError`. A log filter or a monitoring rule that
+  matches the old name needs the new one; errors pickled by 0.2 still load ([#32](https://github.com/lightsail-network/py-stellar-xdr/pull/32))
+
+### Documentation
+
+- The guide explains how Python's recursion limit bounds the depth a value can have,
+  whatever `max_depth` is, and what the typedefs that are type aliases lack ([#24](https://github.com/lightsail-network/py-stellar-xdr/pull/24))
+- The guide says what a copy made by `replace` shares with the original: an array
+  declared directly in a field may get a new tuple ([#31](https://github.com/lightsail-network/py-stellar-xdr/pull/31))
+
+Changes to the code generator, the tests and CI are left out; the comparison linked
+above has every commit.
+
 ## [0.2.1](https://github.com/lightsail-network/py-stellar-xdr/compare/v0.2.0...v0.2.1) - 2026-11-15
 
 This release raises the default depth limit, which refused transactions that the network
