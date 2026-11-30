@@ -172,9 +172,9 @@ class BinaryFuseFilterType(XdrEnum):
 
 
 _BINARY_FUSE_FILTER_TYPE_JSON_NAMES: Final[dict[BinaryFuseFilterType, str]] = {
-    BinaryFuseFilterType.BINARY_FUSE_FILTER_8_BIT: "b8_bit",
-    BinaryFuseFilterType.BINARY_FUSE_FILTER_16_BIT: "b16_bit",
-    BinaryFuseFilterType.BINARY_FUSE_FILTER_32_BIT: "b32_bit",
+    BinaryFuseFilterType.BINARY_FUSE_FILTER_8_BIT: "8_bit",
+    BinaryFuseFilterType.BINARY_FUSE_FILTER_16_BIT: "16_bit",
+    BinaryFuseFilterType.BINARY_FUSE_FILTER_32_BIT: "32_bit",
 }
 _BINARY_FUSE_FILTER_TYPE_JSON_MEMBERS: Final = xdr_json.inverse(
     _BINARY_FUSE_FILTER_TYPE_JSON_NAMES

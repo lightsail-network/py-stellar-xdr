@@ -1,6 +1,6 @@
 # Written by scripts/update_xdr.py; do not edit.
 repository = "https://github.com/stellar/rs-stellar-xdr"
-commit = "3c2aa43d2ab54d429ae44aa5143d805bf5dba7e2"
+commit = "ce849b0b080a0b46160f2a776ee4f2e6ff983ba4"
 # The stellar/stellar-xdr commit of the .x files behind xdr.json.
 xdr_commit = "4f524bbac80c781c06e4fb5fc93a2d0d331d6705"
 # The Stellar protocol version the definitions are for.
