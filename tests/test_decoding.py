@@ -1,6 +1,8 @@
 """Decoding is strict: anything but the canonical encoding of a value is rejected."""
 
+import pickle
 import struct
+import traceback
 
 import pytest
 
@@ -136,6 +138,25 @@ def test_errors_are_value_errors() -> None:
     assert issubclass(xdr.XdrJsonError, xdr.XdrError)
     assert issubclass(xdr.XdrDepthError, xdr.XdrError)
     assert issubclass(xdr.XdrError, ValueError)
+
+
+@pytest.mark.parametrize(
+    "error", [xdr.XdrError, xdr.XdrDecodeError, xdr.XdrJsonError, xdr.XdrDepthError]
+)
+def test_errors_are_named_by_the_package(error: type[xdr.XdrError]) -> None:
+    assert error.__module__ == "stellar_xdr"
+    # By that name they are pickled, and found again.
+    restored = pickle.loads(pickle.dumps(error("x")))  # noqa: S301
+    assert type(restored) is error
+    assert restored.args == ("x",)
+    assert pickle.loads(pickle.dumps(error)) is error  # noqa: S301
+
+
+def test_a_traceback_names_an_error_as_it_is_imported() -> None:
+    with pytest.raises(xdr.XdrDecodeError) as excinfo:
+        xdr.Price.from_xdr_bytes(b"")
+    last = traceback.format_exception_only(excinfo.value)[-1]
+    assert last == "stellar_xdr.XdrDecodeError: unexpected end of input at offset 0\n"
 
 
 def test_there_is_one_error_per_cause() -> None:

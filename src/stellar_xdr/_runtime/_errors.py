@@ -32,3 +32,11 @@ class XdrDepthError(XdrError):
     the input: binary or JSON input that is too deep is not an `XdrDecodeError` or an
     `XdrJsonError`, so catch `XdrError` to reject untrusted input of any kind.
     """
+
+
+# A traceback names an error by the module of its class. For these it is the package,
+# where they are imported from, rather than this private module. `inspect.getsource`
+# no longer finds them, which costs little: they have no code, only docstrings.
+for _error in (XdrError, XdrDecodeError, XdrJsonError, XdrDepthError):
+    _error.__module__ = "stellar_xdr"
+del _error
