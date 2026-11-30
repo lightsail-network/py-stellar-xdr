@@ -1,7 +1,8 @@
 """Constructors check their arguments, so that any value that exists can be encoded."""
 
 from collections import UserString
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from typing import Any
 
 import pytest
 
@@ -146,6 +147,61 @@ def test_fixed_arrays_need_the_exact_count() -> None:
     )
     with pytest.raises(ValueError, match="expected 4 items, got 3"):
         check.array_fixed([KEY] * 3, "skip_list", 4, check.opaque_fixed, 32)
+    with pytest.raises(TypeError, match="skip_list: expected a sequence, got bytes"):
+        check.array_fixed(KEY, "skip_list", 4, check.opaque_fixed, 32)
+
+
+class Lazy(Sequence[object]):
+    """A sequence that says one length, or one after another, and has other items."""
+
+    def __init__(self, *lengths: int, items: Sequence[object] | None = None) -> None:
+        self.lengths = list(lengths)
+        self.items = items
+
+    def __len__(self) -> int:
+        return self.lengths.pop(0) if len(self.lengths) > 1 else self.lengths[0]
+
+    def __getitem__(self, index: object) -> Any:
+        assert self.items is not None, "the items were read"
+        assert isinstance(index, int)
+        return self.items[index]
+
+
+def test_arrays_are_checked_by_length_before_their_items_are_read() -> None:
+    # A sequence can make its items as they are read, as a long range does.
+    with pytest.raises(ValueError, match="at most 2 items, got 1000000"):
+        xdr.ClaimPredicate.And(Lazy(1_000_000))  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="expected 4 items, got 1000000"):
+        check.array_fixed(Lazy(1_000_000), "skip_list", 4, check.opaque_fixed, 32)
+
+
+def test_arrays_report_a_wrong_length_before_a_wrong_item() -> None:
+    with pytest.raises(ValueError, match="at most 2 items, got 3"):
+        xdr.ClaimPredicate.And([1, 2, 3])  # type: ignore[list-item]
+    with pytest.raises(ValueError, match="expected 4 items, got 3"):
+        check.array_fixed([1, 2, 3], "skip_list", 4, check.opaque_fixed, 32)
+
+
+def test_arrays_check_their_copy_of_a_sequence_that_changes() -> None:
+    # A list can change between giving its length and being copied.
+    predicate = xdr.ClaimPredicate.Unconditional()
+    grown = Lazy(2, items=[predicate] * 3)
+    with pytest.raises(ValueError, match="at most 2 items, got 3"):
+        xdr.ClaimPredicate.And(grown)  # type: ignore[arg-type]
+    shrunk = Lazy(2, items=[predicate])
+    stored = xdr.ClaimPredicate.And(shrunk).and_predicates  # type: ignore[arg-type]
+    assert stored == (predicate,)
+    with pytest.raises(ValueError, match="expected 4 items, got 3"):
+        check.array_fixed(
+            Lazy(4, items=[KEY] * 3), "skip_list", 4, check.opaque_fixed, 32
+        )
+
+
+def test_the_length_in_a_message_is_the_one_that_was_refused() -> None:
+    with pytest.raises(ValueError, match="expected 4 items, got 3"):
+        check.array_fixed(Lazy(3, 4), "skip_list", 4, check.opaque_fixed, 32)
+    with pytest.raises(ValueError, match="at most 2 items, got 3"):
+        xdr.ClaimPredicate.And(Lazy(3, 2))  # type: ignore[arg-type]
 
 
 def test_optional_values_accept_none() -> None:
