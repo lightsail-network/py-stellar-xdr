@@ -235,10 +235,11 @@ def test_only_types_the_x_files_dont_name_are_renamed() -> None:
         assert name not in definition.source
 
 
-def test_a_leading_digit_keeps_the_prefix_initial() -> None:
+def test_a_json_name_may_start_with_a_digit() -> None:
+    # SEP-51 only strips the prefix the members share, whatever is left.
     enum = MODEL.get("BinaryFuseFilterType")
     assert isinstance(enum, Enum)
-    assert names.json_member_name("BINARY_FUSE_FILTER_8_BIT", enum) == "b8_bit"
+    assert names.json_member_name("BINARY_FUSE_FILTER_8_BIT", enum) == "8_bit"
 
 
 @pytest.mark.parametrize(("key", "expected"), sorted(names.ARM_OVERRIDES.items()))
