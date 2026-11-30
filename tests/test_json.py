@@ -289,6 +289,9 @@ def test_structs_need_exactly_their_fields() -> None:
         xdr.TTLEntry.from_json_value({"key_hash": HASH.hex()})
     with pytest.raises(xdr.XdrJsonError, match="TTLEntry: unknown 'extra'"):
         xdr.TTLEntry.from_json_value({**entry, "extra": 1})
+    # A missing field is reported before an unknown one.
+    with pytest.raises(xdr.XdrJsonError, match=r"TTLEntry: missing key_hash$"):
+        xdr.TTLEntry.from_json_value({"live_until_ledger_seq": 1, "extra": 1})
     with pytest.raises(xdr.XdrJsonError, match="expected an object, got an array"):
         xdr.TTLEntry.from_json_value([])
 
@@ -444,6 +447,35 @@ def test_messages_quote_little_of_the_input() -> None:
     entry: dict[object, object] = {"key_hash": HASH.hex(), "live_until_ledger_seq": 1}
     with pytest.raises(xdr.XdrJsonError, match="unknown 1"):
         xdr.TTLEntry.from_json_value({1: 1, **entry})
+    with pytest.raises(xdr.XdrJsonError, match="unknown None"):
+        xdr.TTLEntry.from_json_value({None: 1, **entry})
+    # Unknown keys are named in order, and only the first few.
+    with pytest.raises(xdr.XdrJsonError, match=r"unknown 'a', 'b', 'c'$"):
+        xdr.TTLEntry.from_json_value({**entry, "c": 1, "b": 1, "a": 1})
+    many: dict[object, object] = {f"k{i}": 1 for i in range(10_000)}
+    with pytest.raises(xdr.XdrJsonError) as excinfo:
+        xdr.TTLEntry.from_json_value({**many, **entry})
+    assert str(excinfo.value) == "TTLEntry: unknown 'k0', 'k1', 'k10' and 9997 more"
+
+
+@pytest.mark.skipif(
+    sys.implementation.name != "cpython", reason="PyPy has no tracemalloc"
+)
+def test_a_message_quotes_a_long_string_without_copying_it() -> None:
+    # Imported here: on PyPy, importing the module fails.
+    import tracemalloc  # noqa: PLC0415
+
+    # The repr of a control character is four characters.
+    text = "\x00" * 1_000_000
+    tracemalloc.start()
+    try:
+        with pytest.raises(xdr.XdrJsonError) as excinfo:
+            xdr.SCVal.from_json_value(text)
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert str(excinfo.value) == "SCVal: unknown arm '" + "\\x00" * 9 + "..."
+    assert peak < len(text) // 4
 
 
 def test_an_optional_field_may_be_left_out() -> None:
