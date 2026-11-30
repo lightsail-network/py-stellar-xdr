@@ -69,7 +69,14 @@ def test_the_type_must_be_one_that_decodes() -> None:
         match=r"^expected a struct, an enum, a union or a typedef, got SCVal\.U32$",
     ):
         xdr.decode_stream(xdr.SCVal.U32, b"")  # type: ignore[arg-type]
-    with pytest.raises(TypeError, match=r"got str$"):
+    # A value is not its type, though it has the decoder of its class.
+    with pytest.raises(
+        TypeError, match=r"a union or a typedef, got an instance of Price$"
+    ):
+        xdr.decode_stream(xdr.Price(1, 2), xdr.Price(3, 4).to_xdr_bytes())
+    with pytest.raises(TypeError, match=r"got an instance of SCVal\.U32$"):
+        xdr.decode_stream(xdr.SCVal.U32(1), b"")  # type: ignore[arg-type]
+    with pytest.raises(TypeError, match=r"got an instance of str$"):
         xdr.decode_stream("SCVal", b"")  # type: ignore[arg-type]
 
 
