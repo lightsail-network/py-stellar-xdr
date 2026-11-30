@@ -33,6 +33,8 @@ _SCHEMA: Final = "$schema"
 
 # What a message quotes of the input, other than an integer.
 _MAX_SHOWN_LENGTH: Final = 40
+# How many of the unknown keys of an object a message names.
+_MAX_SHOWN_KEYS: Final = 3
 # The longest strings of a 64-bit and of a 256-bit integer, with room for a sign. The
 # length is checked before int() is called, which refuses more than 4,300 digits.
 _MAX_INT64_LENGTH: Final = 20
@@ -129,6 +131,10 @@ def show(value: object) -> str:
     """Quote part of the input in a message, which stays short whatever the input."""
     if isinstance(value, int) and not isinstance(value, bool):
         return _integers.show(value)
+    if type(value) is str and len(value) > _MAX_SHOWN_LENGTH:
+        # Only the start is shown, so only that is quoted: the repr of a string can
+        # be several times as long as the string.
+        value = value[:_MAX_SHOWN_LENGTH]
     text = repr(value)
     if len(text) <= _MAX_SHOWN_LENGTH:
         return text
@@ -457,7 +463,10 @@ def read_fields(
         if missing:
             _fail(where, f"missing {', '.join(missing)}")
         if unknown:
-            _fail(where, f"unknown {', '.join(unknown)}")
+            # The first few: an object can have any number of keys.
+            shown = ", ".join(unknown[:_MAX_SHOWN_KEYS])
+            more = len(unknown) - _MAX_SHOWN_KEYS
+            _fail(where, f"unknown {shown}{f' and {more} more' if more > 0 else ''}")
     return obj
 
 
